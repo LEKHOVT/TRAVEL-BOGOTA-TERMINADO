@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Bogotá Turismo</title>
+
+  <!-- Favicon -->
+  <link rel="icon" href="assets/logo2.png" type="image/png">
+
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@1,700&family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+
+  <!-- Bootstrap y FontAwesome -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.1.2/css/all.min.css" rel="stylesheet">
+
+  <!-- Leaflet -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+
+  <style>
+    :root {
+      --accent-1: #86d8c5;
+      --accent-2: #a3c4f3;
+      --pink-1: #ffb3c1;
+      --primary-text-color: #003366;
+      --secondary-text-color: #121212;
+    }
+
+    body {
+      font-family: 'Roboto', sans-serif;
+      margin: 0;
+      background: #f7f7f7;
+      color: #222;
+      transition: background 0.2s, color 0.2s;
+    }
+
+    header.site-header {
+      position: relative;
+      top: 0; left: 0; right: 0;
+      z-index: 1040;
+      background: linear-gradient(90deg, var(--accent-1), var(--accent-2));
+      color: white;
+      padding: 0.75rem 1rem;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+      display: flex; justify-content: space-between; align-items: center;
+    }
+
+    .brand-title img { max-width: 120px; height: auto; }
+
+    #searchBar {
+      display: flex; justify-content: center;
+      padding: 1rem; margin-top: 0.75rem;
+    }
+
+    #searchInput {
+      width: 50%; min-width: 220px;
+      padding: 10px 14px;
+      border-radius: 25px 0 0 25px;
+      border: 1px solid #ccc; outline: none;
+    }
+
+    #searchBtn {
+      padding: 10px 20px;
+      border-radius: 0 25px 25px 0;
+      border: none;
+      background: var(--accent-1);
+      color: #fff;
+    }
+
+    .center-text {
+      text-align: center;
+      font-family: 'Playfair Display', serif;
+      font-weight: bold; font-style: italic;
+      font-size: 3rem;
+      margin-top: 80px;
+      color: var(--primary-text-color);
+    }
+
+    .center-text small {
+      font-size: 1.2rem; display: block;
+      margin-top: 0.5rem; font-weight: normal; color: #666;
+    }
+
+    .dark-theme .center-text span { color: white; }
+
+    #filters {
+      padding: .5rem 1rem;
+      display: flex; gap: 1rem;
+      flex-wrap: wrap; justify-content: center;
+      margin-top: 2rem;
+    }
+
+    .filter-chip {
+      padding: 8px 14px; border-radius: 999px;
+      cursor: pointer; background: #eee;
+      border: 1px solid rgba(0,0,0,0.04);
+      transition: transform .12s, background .12s;
+      user-select: none;
+    }
+    .filter-chip.active { background: var(--pink-1); color: #fff; transform: translateY(-2px); }
+
+    #content {
+      display: flex; gap: 1.25rem;
+      justify-content: center; align-items: flex-start;
+      padding: 1rem; max-width: 1200px;
+      margin: 0 auto 3rem;
+    }
+
+    #map {
+      flex: 1 1 48%; height: 520px;
+      border-radius: 12px; border: 4px solid rgba(0,0,0,0.04);
+      box-shadow: 0 6px 18px rgba(0,0,0,0.06);
+      min-width: 320px;
+    }
+
+    #list { flex: 1 1 44%; max-height: 520px; overflow-y: auto; }
+
+    .card-place {
+      display: flex; gap: 12px;
+      align-items: flex-start; padding: 12px;
+      border-radius: 12px; background: #fff;
+      margin-bottom: 10px;
+      box-shadow: 0 6px 16px rgba(0,0,0,0.06);
+      cursor: pointer; transition: transform .12s, box-shadow .12s;
+      color: #111;
+    }
+    .card-place:hover { transform: translateY(-4px); box-shadow: 0 10px 26px rgba(0,0,0,0.09); }
+
+    .place-info h4 { margin: 0 0 6px 0; font-size: 1.05rem; display: flex; align-items: center; gap: .5rem; }
+    .place-meta { font-size: .9rem; color: #666; margin: 0; }
+
+    .dark-theme { background-color: #121212; color: #e6e6e6; }
+    .dark-theme header.site-header { background: linear-gradient(90deg, #ffb3c1, #ff6b8b); color: #121212; }
+    .dark-theme #searchInput { background: #222; color: #fff; border-color: #333; }
+    .dark-theme .filter-chip { background: #eee; color: #111; border: 1px solid #ccc; }
+    .dark-theme .filter-chip.active { background: #ff6b8b; color: #fff; }
+
+    /* Tarjetas en modo oscuro */
+    .dark-theme .card-place {
+      background: #1e1e1e;
+      color: #f1f1f1;
+      border: 1px solid #333;
+    }
+
+    /* Modal en modo oscuro */
+    .dark-theme .modal-content {
+      background: #1e1e1e;
+      color: #f1f1f1;
+      border: 1px solid #333;
+    }
+    .dark-theme .modal-header,
+    .dark-theme .modal-body {
+      color: #f1f1f1;
+    }
+    .dark-theme .modal-header .btn-close {
+      filter: invert(1);
+    }
+
+    @media (max-width: 900px) {
+      #content { flex-direction: column; padding: 0.75rem; }
+      #map, #list { width: 100%; max-width: 100%; }
+      #searchInput { width: 65%; }
+    }
+
+    .muted { color: #888; font-size: .9rem; }
+  </style>
+</head>
+<body>
+
+  <header class="site-header d-flex align-items-center">
+    <div class="container d-flex justify-content-between align-items-center">
+      <div class="brand-title d-flex align-items-center">
+        <img src="assets/logo2.png" alt="Logo" style="max-width: 150px; height: auto;" />
+      </div>
+      <div class="d-flex align-items-center gap-2">
+        <button id="darkModeBtn" class="btn btn-sm btn-light" title="Modo oscuro">
+          <i id="darkIcon" class="fas fa-moon"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="center-text">
+    <span>Traveling Bogotá</span>
+    <small>Enjoy the trip</small>
+  </div>
+
+  <div id="searchBar">
+    <input id="searchInput" placeholder="Buscar lugares, ej: Museo, Monserrate..." />
+    <button id="searchBtn">Buscar</button>
+  </div>
+
+  <div id="filters" class="container">
+    <div class="filter-chip" data-category="cultura">🏛️ Cultura</div>
+    <div class="filter-chip" data-category="gastronomía">🍽️ Gastronomía</div>
+    <div class="filter-chip" data-category="entretenimiento">🎬 Entretenimiento</div>
+    <div class="filter-chip" data-category="naturaleza">🏞️ Naturaleza</div>
+    <div class="filter-chip" data-category="recreación">🎉 Recreación</div>
+    <div class="filter-chip" data-category="religión">⛪ Religión</div>
+    <div class="filter-chip" data-category="educación">📚 Educación</div>
+  </div>
+
+  <main id="content" class="container">
+    <div id="map"></div>
+    <div id="list"></div>
+  </main>
+
+  <!-- 📊 Estadísticas -->
+  <section id="estadisticas" class="container my-4">
+    <h3>📊 Estadísticas</h3>
+    <div id="estadisticasContent" class="row g-3"></div>
+
+    <!-- Gráficas -->
+    <div class="row mt-4">
+      <div class="col-md-6">
+        <canvas id="graficoTopLugares"></canvas>
+      </div>
+      <div class="col-md-6">
+        <canvas id="graficoCategorias"></canvas>
+      </div>
+    </div>
+  </section>
+
+  <div class="modal fade" id="detalleModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 id="detalleTitulo" class="modal-title"></h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body" id="detalleContenido"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" defer></script>
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js" defer></script>
+
+  <script>
+    const API_URL = "http://127.0.0.1:8000";
+    let allLocations = [];
+    let markers = [];
+    let map;
+    let chartTop, chartCategorias;
+
+    const ICONOS = {
+      'cultura': '🏛️', 'gastronomía': '🍽️', 'entretenimiento': '🎬',
+      'naturaleza': '🏞️', 'recreación': '🎉', 'religión': '⛪', 'educación': '📚'
+    };
+
+    function initMap() {
+      map = L.map('map').setView([4.61, -74.08], 12);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors'
+      }).addTo(map);
+    }
+
+    function buildCard(u) {
+      const card = document.createElement('div');
+      card.className = 'card-place';
+      const icon = ICONOS[u.categoria] || '📍';
+      card.innerHTML = `
+        <div class="place-info">
+          <h4>${icon} ${u.nombre}</h4>
+          <p class="place-meta">${u.descripcion ? (u.descripcion.length > 120 ? u.descripcion.slice(0,120)+'…' : u.descripcion) : ''}</p>
+          <p class="muted"><i class="fas fa-map-marker-alt"></i> ${u.localidad || 'N/A'} • ${u.direccion || 'N/D'}</p>
+        </div>
+      `;
+      card.addEventListener('click', () => {
+        if (u.latitud && u.longitud) {
+          map.setView([u.latitud, u.longitud], 15);
+          const m = L.marker([u.latitud, u.longitud]).addTo(map)
+                     .bindPopup(`<b>${u.nombre}</b><br>${u.descripcion || ''}`).openPopup();
+          markers.push(m);
+        }
+        document.getElementById('detalleTitulo').innerText = u.nombre;
+        document.getElementById('detalleContenido').innerHTML = `
+          <p><b>Dirección:</b> ${u.direccion || 'N/A'}</p>
+          <p><b>Localidad:</b> ${u.localidad || 'N/A'}</p>
+          <p><b>Categoría:</b> ${u.categoria || 'N/A'}</p>
+          <p><b>Tipo:</b> ${u.tipo || 'N/A'}</p>
+          <p><b>Precio aprox:</b> ${u.precio_aprox ? '$'+u.precio_aprox : 'N/A'}</p>
+          <p><b>Rating:</b> ${u.rating ? u.rating+'/5 ⭐' : 'N/A'}</p>
+          <p><b>Servicios:</b> ${(u.servicios && u.servicios.length)? u.servicios.join(', ') : 'N/A'}</p>
+          <p><b>Gastronomía:</b> ${(u.gastronomia && u.gastronomia.length)? u.gastronomia.join(', ') : 'N/A'}</p>
+          <p><b>Medios de transporte:</b> ${(u.tipo === 'natural') ? 'Carro particular, tour, transporte privado' : 'Transmilenio, SITP, taxi, bicicleta'}</p>
+          <hr/>
+          <p>${u.descripcion || ''}</p>
+        `;
+        new bootstrap.Modal(document.getElementById('detalleModal')).show();
+      });
+      return card;
+    }
+
+    function mostrarUbicaciones(ubicaciones) {
+      document.getElementById('list').innerHTML = '';
+      markers.forEach(m => map.removeLayer(m));
+      markers = [];
+      if (!ubicaciones || ubicaciones.length === 0) {
+        document.getElementById('list').innerHTML = '<div class="muted">No se encontraron lugares.</div>';
+        return;
+      }
+      ubicaciones.forEach(u => document.getElementById('list').appendChild(buildCard(u)));
+    }
+
+    function filtrarYCargar() {
+      const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+      const selected = Array.from(document.querySelectorAll('.filter-chip.active')).map(c => c.dataset.category);
+      let filtered = allLocations.slice();
+      if (selected.length > 0) filtered = filtered.filter(u => selected.includes(u.categoria));
+      if (q) {
+        filtered = filtered.filter(u => {
+          const hay = (u.nombre||'') + ' ' + (u.descripcion||'') + ' ' + (u.localidad||'') + ' ' + (u.direccion||'');
+          return hay.toLowerCase().includes(q);
+        });
+      }
+      mostrarUbicaciones(filtered);
+    }
+
+    async function cargarDatos() {
+      try {
+        const res = await fetch(`${API_URL}/ubicaciones`);
+        if (!res.ok) throw new Error('respuesta no ok ' + res.status);
+        allLocations = await res.json();
+      } catch (err) {
+        console.error('Error cargando ubicaciones:', err);
+        allLocations = [];
+      }
+      filtrarYCargar();
+    }
+
+    async function cargarEstadisticas() {
+      try {
+        const res = await fetch(`${API_URL}/estadisticas`);
+        if (!res.ok) throw new Error("Error en estadísticas");
+        const data = await res.json();
+
+        // Tarjetas resumen
+        const cont = document.getElementById("estadisticasContent");
+        cont.innerHTML = `
+          <div class="col-md-4">
+            <div class="card p-3 shadow-sm">
+              <h5>Top Lugares</h5>
+              <ul>${data.top_ubicaciones.map(l => `<li>${l.nombre} (${l.visitas} visitas)</li>`).join('')}</ul>
+            </div>
+          </div>
+          <div class="col-md-4">
+            <div class="card p-3 shadow-sm">
+              <h5>Economía</h5>
+              <p><b>Min:</b> $${data.economia.min_precio}</p>
+              <p><b>Max:</b> $${data.economia.max_precio}</p>
+              <p><b>Promedio:</b> $${data.economia.avg_precio}</p>
+            </div>
+          </div>
+          <div class="col-md-4">
+            <div class="card p-3 shadow-sm">
+              <h5>Calidad</h5>
+              <p><b>Rating promedio:</b> ${data.avg_rating} ⭐</p>
+              <ul>${data.por_categoria.map(c => `<li>${c.categoria}: $${c.precio_promedio} (n=${c.cantidad})</li>`).join('')}</ul>
+            </div>
+          </div>
+        `;
+
+        // Gráfico Top Lugares
+        const labelsTop = data.top_ubicaciones.slice(0,5).map(l => l.nombre);
+        const visitasTop = data.top_ubicaciones.slice(0,5).map(l => l.visitas);
+        if (chartTop) chartTop.destroy();
+        chartTop = new Chart(document.getElementById("graficoTopLugares"), {
+          type: "bar",
+          data: { labels: labelsTop, datasets: [{ label: "Visitas", data: visitasTop, backgroundColor: document.body.classList.contains("dark-theme") ? "#86d8c5" : "#003366" }] },
+          options: { responsive: true, plugins: { legend: { display: false } }, scales: { x: { ticks: { color: getTickColor() } }, y: { ticks: { color: getTickColor() } } } }
+        });
+
+        // Gráfico Categorías
+        const labelsCat = data.por_categoria.map(c => c.categoria);
+        const valoresCat = data.por_categoria.map(c => c.cantidad);
+        if (chartCategorias) chartCategorias.destroy();
+        chartCategorias = new Chart(document.getElementById("graficoCategorias"), {
+          type: "pie",
+          data: { labels: labelsCat, datasets: [{ data: valoresCat, backgroundColor: ["#86d8c5","#a3c4f3","#ffb3c1","#ffc107","#6f42c1","#20c997","#fd7e14"] }] },
+          options: { responsive: true, plugins: { legend: { labels: { color: getTickColor() } } } }
+        });
+
+      } catch (err) { console.error("Error estadísticas:", err); }
+    }
+
+    function getTickColor() { return document.body.classList.contains("dark-theme") ? "#eee" : "#333"; }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      initMap();
+      cargarDatos();
+      cargarEstadisticas();
+
+      document.getElementById('searchBtn').addEventListener('click', filtrarYCargar);
+      document.getElementById('searchInput').addEventListener('keyup', e => { if (e.key === 'Enter') filtrarYCargar(); });
+      document.querySelectorAll('.filter-chip').forEach(chip => { chip.addEventListener('click', () => { chip.classList.toggle('active'); filtrarYCargar(); }); });
+
+      document.getElementById('darkModeBtn').addEventListener('click', () => {
+        document.body.classList.toggle('dark-theme');
+        const icon = document.getElementById('darkIcon');
+        icon.className = document.body.classList.contains('dark-theme') ? 'fas fa-sun' : 'fas fa-moon';
+        const title = document.querySelector(".center-text span");
+        title.style.color = document.body.classList.contains('dark-theme') ? "white" : "var(--primary-text-color)";
+        if (chartTop && chartCategorias) cargarEstadisticas(); // refrescar colores
+      });
+    });
+  </script>
+</body>
+</html>
